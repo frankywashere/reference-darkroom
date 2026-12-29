@@ -2,7 +2,8 @@
 (() => {
   const panel=document.createElement('details');panel.open=true;
   panel.innerHTML='<summary>RAW starting look</summary><label class="toggle"><input id="cameraLookToggle" type="checkbox"> Camera-inspired tone</label><small id="cameraLookStatus" style="display:block;color:var(--muted)"></small>';
-  $('.controls').prepend(panel);
+  panel.id='cameraLookPanel';
+  $('.workspaceTabs').after(panel);
   const toggle=$('#cameraLookToggle'),status=$('#cameraLookStatus');let busy=false;
   const pending=new Map();
   window.ensureCameraLook=async(f,r)=>{
@@ -21,6 +22,7 @@
   };
   function refresh(){
     const r=recipe(),raw=state.current&&/\.(raf|nef|nrw|arw|cr2|cr3|dng|orf|rw2|pef|srw|raw)$/i.test(state.current.path);
+    panel.hidden=!raw&&!r.camera_look;
     toggle.checked=!!r.camera_look_enabled;toggle.disabled=!state.current||busy||(!raw&&!r.camera_look);
     status.textContent=busy?'Analyzing camera preview…':!raw&&!r.camera_look?'JPEGs already contain the camera rendering.':r.camera_look?'Saved brightness/contrast approximation. Toggle off for neutral; other edits stay unchanged.':'Estimate brightness and contrast from this RAW’s embedded camera JPEG. Not an exact film simulation or color match.';
   }

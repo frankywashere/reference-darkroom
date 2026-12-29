@@ -72,18 +72,6 @@ function endStroke(e){if(!brush.stroke)return;e.stopImmediatePropagation();brush
 canvas.addEventListener('pointerup',endStroke,true);canvas.addEventListener('pointercancel',endStroke,true);canvas.addEventListener('lostpointercapture',endStroke,true);
 window.addEventListener('keydown',e=>{if(['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName)||!brushActive())return;if(e.key==='['||e.key===']'){brush.size=Math.max(.01,Math.min(.8,brush.size+(e.key===']'?.01:-.01)));const input=$('#brushSliders input');input.value=brush.size;input.dispatchEvent(new Event('input'))}});
 
-// Persistent library width and a keyboard-accessible collapse control.
-const sidebarButton=document.createElement('button');sidebarButton.id='toggleLibrary';sidebarButton.textContent='◧ Library';sidebarButton.title='Show or hide photo library';$('.toolbar').prepend(sidebarButton);
-const divider=document.createElement('div');divider.id='libraryDivider';divider.tabIndex=0;divider.setAttribute('role','separator');divider.setAttribute('aria-label','Resize photo library');divider.setAttribute('aria-orientation','vertical');divider.setAttribute('aria-valuemin','190');divider.setAttribute('aria-valuemax','440');$('.library').after(divider);
-let libraryWidth=Number(localStorage.getItem('darkroomLibraryWidth'))||250,libraryCollapsed=localStorage.getItem('darkroomLibraryCollapsed')==='true';
-function updateLibrary(){libraryWidth=Math.max(190,Math.min(440,libraryWidth));document.documentElement.style.setProperty('--library-width',`${libraryCollapsed?0:libraryWidth}px`);$('main').classList.toggle('libraryCollapsed',libraryCollapsed);sidebarButton.setAttribute('aria-expanded',String(!libraryCollapsed));divider.setAttribute('aria-valuenow',String(libraryWidth));localStorage.setItem('darkroomLibraryWidth',libraryWidth);localStorage.setItem('darkroomLibraryCollapsed',libraryCollapsed);drawCanvas()}
-sidebarButton.onclick=()=>{libraryCollapsed=!libraryCollapsed;updateLibrary()};
-divider.onpointerdown=e=>{e.preventDefault();divider.setPointerCapture(e.pointerId);divider.dataset.drag='true'};
-divider.onpointermove=e=>{if(divider.dataset.drag){libraryWidth=e.clientX-$('main').getBoundingClientRect().left;updateLibrary()}};
-divider.onpointerup=divider.onpointercancel=()=>delete divider.dataset.drag;
-divider.onkeydown=e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();libraryWidth+=e.key==='ArrowRight'?10:-10;updateLibrary()}else if(e.key==='Enter'){libraryCollapsed=true;updateLibrary()}};
-new ResizeObserver(()=>drawCanvas()).observe($('#viewport'));
-updateLibrary();
 // Keep local editing in its own workspace instead of below all global controls.
 const controls=$('.controls'), panel=$('#maskPanel');
 controls.prepend(panel);
@@ -107,9 +95,12 @@ $('#showMask').onchange=e=>{brush.overlay=e.target.checked;drawCanvas()};
 $('#maskControls').addEventListener('input',()=>{brush.overlay=false;$('#showMask').checked=false;drawCanvas();syncMaskUI()});
 $('#editWorkspace').onclick=$('#doneMask').onclick=()=>setTool('edit');
 $('#maskWorkspace').onclick=()=>setTool('mask');
-$('[data-tool="mask"]').textContent='Masks';
+
 const originalSetTool=setTool;
-setTool=function(tool){originalSetTool(tool);cursor.hidden=true;controls.classList.toggle('maskWorkspace',tool==='mask');panel.open=tool==='mask';$('#editWorkspace').classList.toggle('active',tool!=='mask');$('#maskWorkspace').classList.toggle('active',tool==='mask');controls.scrollTop=0;syncMaskUI()};
+setTool=function(tool){
+  const workspace=t=>t==='crop'?'edit':t;
+  if(workspace(state.tool)!==workspace(tool))controls.scrollTop=0;
+  originalSetTool(tool);cursor.hidden=true;controls.classList.toggle('maskWorkspace',tool==='mask');panel.open=tool==='mask';$('#editWorkspace').classList.toggle('active',tool!=='mask');$('#maskWorkspace').classList.toggle('active',tool==='mask');syncMaskUI()};
 // Edit mode is for viewing/global adjustments, not accidental crop drags.
 canvas.addEventListener('pointerdown',e=>{if(state.tool==='edit'||state.compare||(state.tool==='mask'&&(!selectedMask()||selectedMask().enabled===false))){e.stopImmediatePropagation();e.preventDefault()}},true);
 function syncMaskUI(){

@@ -1,8 +1,6 @@
 /* RAW+JPG grouping is a view, never a catalog mutation. */
 const libraryPrefs={mode:localStorage.getItem('darkroomFormat')||'all',group:localStorage.getItem('darkroomPairs')!=='false',preferred:new Map(),index:new Map()};
 if(!['all','raw','jpg'].includes(libraryPrefs.mode))libraryPrefs.mode='all';
-$('.libhead').insertAdjacentHTML('afterend',`<div class="formatTools"><div class="formatTabs" role="group" aria-label="Photo format"><button data-format="all">All</button><button data-format="raw">RAW</button><button data-format="jpg">JPG</button></div><label><input id="groupPairs" type="checkbox"> Group RAW + JPG</label><small id="formatCount" aria-live="polite"></small></div>`);
-$('#filename').insertAdjacentHTML('beforebegin','<span id="pairSwitch" class="formatTabs" role="group" aria-label="Original file version" hidden><button data-version="raw">RAW</button><button data-version="jpg">JPG</button></span>');
 $('#groupPairs').checked=libraryPrefs.group;
 function syncPairSwitch(){const pair=state.current&&libraryPrefs.index.get(state.current.id);$('#pairSwitch').hidden=!pair;for(const b of $$('[data-version]')){const f=pair?.find(f=>PhotoPairs.format(f)===b.dataset.version);b.disabled=!f||f.missing;b.classList.toggle('active',f===state.current);b.setAttribute('aria-pressed',String(f===state.current));b.title=f?`${f.name}${f.missing?' — original offline':''}`:''}}
 filterFiles=function(){
@@ -10,9 +8,10 @@ filterFiles=function(){
   const result=PhotoPairs.project(state.files,{...libraryPrefs,accept:f=>{const r=photoState(f).rating;return rating==='all'||rating==='picked'&&r>0||rating==='unrated'&&r===0||rating==='rejected'&&r<0}});
   state.visible=result.visible;libraryPrefs.index=result.index;
   $('#photoCount').textContent=state.visible.length;
-  $('#formatCount').textContent=`${state.visible.length} shown · ${state.files.length} original files`;
+  $('#formatCount').textContent=state.files.length!==state.visible.length?` of ${state.files.length}`:'';
   for(const b of $$('[data-format]')){b.classList.toggle('active',b.dataset.format===libraryPrefs.mode);b.setAttribute('aria-pressed',String(b.dataset.format===libraryPrefs.mode))}
   renderFilmstrip();syncPairSwitch();
+
 };
 // The original handler was assigned before this extension loaded.
 $('#filter').onchange=()=>filterFiles();
@@ -26,7 +25,9 @@ selectPhoto=async function(f){
   // On initial project selection, honor the active format filter.
   if(libraryPrefs.mode!=='all'&&PhotoPairs.format(f)!==libraryPrefs.mode){f=state.visible.find(v=>libraryPrefs.index.get(f.id)?.includes(v))||state.visible[0]||f}
   const pair=libraryPrefs.index.get(f.id);if(pair)libraryPrefs.preferred.set(pair[0].id,f.id);
-  const pending=selectFile(f);filterFiles();syncPairSwitch();await pending;
+  const pending=selectFile(f);filterFiles();
+  $('.thumb.selected')?.scrollIntoView({block:'nearest'});
+  await pending;
 };
 async function setFormat(mode){libraryPrefs.mode=mode;localStorage.setItem('darkroomFormat',mode);filterFiles();if(state.current&&!state.visible.includes(state.current)){const peer=state.visible.find(f=>libraryPrefs.index.get(state.current.id)?.includes(f));if(peer||state.visible.length)await selectPhoto(peer||state.visible[0])}}
 for(const b of $$('[data-format]'))b.onclick=()=>setFormat(b.dataset.format);
@@ -36,7 +37,8 @@ for(const b of $$('[data-version]'))b.onclick=async()=>{const f=libraryPrefs.ind
 let copiedRecipe=null;
 $('#copyRecipe').onclick=async()=>{if(!state.current)return;copiedRecipe=structuredClone(recipe());try{await navigator.clipboard.writeText(JSON.stringify(copiedRecipe))}catch{}toast('Recipe copied — paste onto RAW or JPG')};
 $('#pasteRecipe').onclick=async()=>{if(!state.current)return;try{let data=copiedRecipe;try{const text=await navigator.clipboard.readText();if(text)data=JSON.parse(text)}catch{}if(!data||typeof data!=='object'||Array.isArray(data))throw new Error();snapshot();state.photos[state.current.id].recipe={...structuredClone(state.config.default_recipe),...structuredClone(data)};refreshControls();changed(true);toast('Recipe pasted. RAW and JPG may render differently.')}catch{toast('Copy a recipe first')}};
-$('#lightControls').insertAdjacentHTML('afterend','<small class="recoveryHelp">Shadows targets dark tones, with up to 5 stops of lift near black and less near midtones. Highlights compresses bright tones. Exposure shifts the whole image. Strong shadow lift can reveal noise.</small>');
+$('#lightControls').insertAdjacentHTML('afterend',
+  '<details class="recoveryHelp"><summary>How tone controls work</summary><small>Exposure shifts the whole image. Shadows lifts dark tones by up to 5 stops near black, with less effect near midtones. Strong lifts can reveal noise. Highlights compresses bright tones.</small></details>');
 // A grouped thumbnail reports edits on either member, with the exact filenames
 // in its tooltip. Ratings alone do not count as editing.
 function markEditedThumb(el,f){
@@ -65,4 +67,4 @@ updateClippingStats=async function(){
   }catch{}
 };
 $('#clipShadows').title='Overlay near-black pixels in the current rendering (not sensor saturation analysis)';
-filterFiles();
+document.addEventListener('DOMContentLoaded',filterFiles);

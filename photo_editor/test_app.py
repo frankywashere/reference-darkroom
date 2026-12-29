@@ -1,3 +1,4 @@
+import re
 import sys
 import tempfile
 import unittest
@@ -8,6 +9,17 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import app as editor_app
+
+
+class EditorPageTests(unittest.TestCase):
+    def test_all_editor_scripts_and_styles_have_file_versions(self):
+        html = editor_app.index().body.decode()
+        assets = re.findall(r'(?:src|href)="/static/([^"]+)"', html)
+        self.assertTrue(assets)
+        for asset in assets:
+            name, _, version = asset.partition("?v=")
+            with self.subTest(name=name):
+                self.assertEqual(version, str((editor_app.HERE / "static" / name).stat().st_mtime_ns))
 
 
 class PreviewCacheTests(unittest.TestCase):

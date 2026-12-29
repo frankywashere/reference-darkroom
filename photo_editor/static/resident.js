@@ -2,8 +2,8 @@
 (() => {
   let frame=0,loadTimer=0,controller=null,exporting=false,fullDetail=false,loadResolve=null,statsTimer=0,cancelExport=false;
   const previews=new Map(),status=$('#liveStatus');
-  const quality=document.createElement('button');quality.id='previewQuality';quality.textContent='Preview: Fit';
-  quality.title='Full detail processes every sensor pixel. Fit uses the same GPU operations at display size.';status.before(quality);
+  const quality=$('#previewQuality');
+  quality.title='Toggle full-resolution processing. Fit preview uses the same edits at display size.';
   const editable=ready=>{$('.controls').inert=!ready;$('#canvas').style.pointerEvents=ready?'':'none';};
   window.rememberPhotoFrame=()=>{
     if(!state.current||!state.linearReady||!state.liveFrame)return;
@@ -17,7 +17,7 @@
     state.previewController?.abort();clearTimeout(state.previewTimer);state.previewTimer=null;
     state.loadingPhoto=true;state.before=null;state.liveFrame=null;editable(false);
     const cached=previews.get(f.path);
-    if(cached&&cached.key===JSON.stringify(recipe())){state.after=cached.image;status.textContent='Saved preview · loading editable photo…';}
+    if(cached&&cached.key===JSON.stringify(recipe())){state.after=cached.image;status.textContent='Saved preview';}
     else{status.textContent=state.after?'Previous photo · loading next preview…':'Loading screen preview…';}
     window.loadScreenPreview?.(f,token);
     $('#loading').style.display='none';$('#clippingStats').textContent='Clipping analysis available when the editable photo is ready.';drawCanvas();
@@ -60,10 +60,21 @@
   schedulePreview=function(){clearTimeout(state.previewTimer);state.previewTimer=null;queue();clearTimeout(statsTimer);statsTimer=setTimeout(updateClippingStats,600);};
   renderPreview=async()=>queue();
   renderLiveSlider=function(){if(!state.linearReady||exporting)return false;schedulePreview();return true;};
-  quality.onclick=()=>{fullDetail=!fullDetail;quality.textContent=fullDetail?'Preview: Full detail':'Preview: Fit';queue();};
+  quality.onclick=()=>{
+    fullDetail=!fullDetail;
+    quality.setAttribute('aria-pressed',String(fullDetail));
+    quality.classList.toggle('active',fullDetail);
+    queue();
+  };
   const beforeClick=$('#before').onclick;$('#before').onclick=()=>{beforeClick();queue();};
-  toggleClipping=function(bit){state.clipMode^=bit;$('#clipHighlights').classList.toggle('active',!!(state.clipMode&1));$('#clipShadows').classList.toggle('active',!!(state.clipMode&2));queue();};
-  window.addEventListener('resize',queue);
+  toggleClipping=function(bit){state.clipMode^=bit;$('#clipHighlights').classList.toggle('active',!!(state.clipMode&1));$('#clipShadows').classList.toggle('active',!!(state.clipMode&2));for(const b of [$('#clipHighlights'),$('#clipShadows')])b.setAttribute('aria-pressed',String(b.classList.contains('active')));queue();};
+  // Panel changes also change the pixel dimensions needed for the GPU preview.
+  let resizeTimer;
+  new ResizeObserver(()=>{
+    drawCanvas();
+    clearTimeout(resizeTimer);
+    resizeTimer=setTimeout(queue,100);
+  }).observe($('#viewport'));
   window.gpuBrushChanged=queue;
   $('#exportDialog').addEventListener('close',()=>{if(exporting)cancelExport=true;});
   window.addEventListener('keydown',e=>{if(exporting&&!$('#exportDialog').contains(e.target)){e.preventDefault();e.stopImmediatePropagation();}},true);
@@ -71,7 +82,7 @@
   startExport=async function(){
     if(exporting)return;
     const scope=$('#exportScope').value,files=(scope==='current'?[state.current]:scope==='picked'?state.files.filter(f=>photoState(f).rating>0):state.visible).filter(Boolean);
-    if(!files.length){toast('No photos selected');return;}
+    if(!files.length){$('#exportProgress').textContent='No photos match this selection.';return;}
     const items=files.map(f=>({path:f.path,recipe:structuredClone(photoState(f).recipe)}));
     const destination=$('#exportPath').value,prefix=$('#exportPrefix').value,quality=+$('#exportQuality').value;
     exporting=true;cancelExport=false;cancelAnimationFrame(frame);frame=0;editable(false);$('#startExport').disabled=true;$('main').inert=true;$('header .actions').inert=true;$('.sourcebar').inert=true;

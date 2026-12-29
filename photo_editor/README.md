@@ -72,7 +72,9 @@ The overlay updates while painting; the float32 photo adjustment renders after r
 
 Masks currently use the uncropped, geometrically transformed image coordinates: finish rotation/flips before painting. Crop is applied afterward. Masked photos use server previews rather than the global-only GPU shortcut; long stroke histories and full-resolution exports can take longer. Pressure sensitivity and automatic subject selection are not implemented.
 
-Drag the divider at the photo library's right edge to resize it. The **Library** toolbar button collapses/restores it. Width and collapsed state persist across launches. The divider also supports arrow keys when focused.
+Use **Library** at the top left and **Inspector** at the top right to hide or restore either panel. Drag either divider to resize, or double-click to reset its width. With a divider focused, use the left and right arrows to resize and Enter to collapse. The editor remembers both widths and visibility across launches. Narrow windows show one panel at a time. Choose **Crop**, **Masks** or **Clone** above the photo to open the matching tools.
+
+The library's **Options** menu contains project creation, catalog import, reconnection, project management and preview preparation. **Catalog location** opens the current catalog in Finder.
 # RAW + JPG pairs and enhanced recovery
 
 Project deletion now asks **Are you sure you want to delete this project?** and

@@ -7,6 +7,7 @@ import json
 import asyncio
 import hashlib
 import os
+import re
 import subprocess
 import threading
 import time
@@ -128,13 +129,14 @@ def _scan(source: Path) -> list[dict[str, Any]]:
 @app.get("/", response_class=HTMLResponse)
 def index() -> HTMLResponse:
     static = HERE / "static"
-    stamp = max((static / name).stat().st_mtime_ns for name in ("index.html", "styles.css", "polish.css", "app.js", "brushes.js", "projects.js"))
     html = (static / "index.html").read_text()
-    html = html.replace('/static/styles.css', f'/static/styles.css?v={stamp}')
-    html = html.replace('/static/polish.css', f'/static/polish.css?v={stamp}')
-    html = html.replace('/static/app.js', f'/static/app.js?v={stamp}')
-    html = html.replace('/static/brushes.js', f'/static/brushes.js?v={stamp}')
-    html = html.replace('/static/projects.js', f'/static/projects.js?v={stamp}')
+    # WKWebView can retain individual scripts across reloads. Version every
+    # local asset, including extensions that install controls into the page.
+    def version_asset(match: re.Match[str]) -> str:
+        name = match[1]
+        return f"/static/{name}?v={(static / name).stat().st_mtime_ns}"
+
+    html = re.sub(r'/static/([\w.-]+\.(?:js|css))(?:\?v=[\w.-]+)?(?=")', version_asset, html)
     return HTMLResponse(html, headers={"Cache-Control": "no-store"})
 
 
